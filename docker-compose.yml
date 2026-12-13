@@ -8,3 +8,12 @@ services:
       - "5433:5432"
     volumes:
       - ./services/accounts/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+  ledger-db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: ledger
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./services/ledger/db/init.sql:/docker-entrypoint-initdb.d/init.sql
