@@ -8,6 +8,12 @@ services:
       - "5433:5432"
     volumes:
       - ./services/accounts/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d accounts"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   ledger-db:
     image: postgres:16
     environment:
@@ -17,6 +23,12 @@ services:
       - "5434:5432"
     volumes:
       - ./services/ledger/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   transfers-db:
     image: postgres:16
     environment:
@@ -26,3 +38,74 @@ services:
       - "5435:5432"
     volumes:
       - ./services/transfers/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d transfers"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  accounts:
+    build: ./services/accounts
+    environment:
+      DATABASE_URL: postgres://postgres:dev@accounts-db:5432/accounts
+    depends_on:
+      accounts-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ledger:
+    build: ./services/ledger
+    environment:
+      DATABASE_URL: postgres://postgres:dev@ledger-db:5432/ledger
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3002/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  transfers:
+    build: ./services/transfers
+    environment:
+      DATABASE_URL: postgres://postgres:dev@transfers-db:5432/transfers
+      ACCOUNTS_URL: http://accounts:3001
+      LEDGER_URL: http://ledger:3002
+    depends_on:
+      transfers-db:
+        condition: service_healthy
+      accounts:
+        condition: service_healthy
+      ledger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3003/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    build: ./gateway
+    environment:
+      ACCOUNTS_URL: http://accounts:3001
+      LEDGER_URL: http://ledger:3002
+      TRANSFERS_URL: http://transfers:3003
+    ports:
+      - "8080:8080"
+    depends_on:
+      accounts:
+        condition: service_healthy
+      ledger:
+        condition: service_healthy
+      transfers:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

@@ -1,0 +1,17 @@
+.PHONY: up down reset logs smoke
+
+up:
+	docker compose up -d --build --wait
+	@echo "PocketBank is up: http://localhost:8080/health"
+
+down:
+	docker compose down
+
+reset:
+	docker compose down -v
+
+logs:
+	docker compose logs -f
+
+smoke:
+	./scripts/smoke.sh
