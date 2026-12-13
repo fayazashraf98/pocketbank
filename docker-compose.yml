@@ -76,6 +76,7 @@ services:
       DATABASE_URL: postgres://postgres:dev@transfers-db:5432/transfers
       ACCOUNTS_URL: http://accounts:3001
       LEDGER_URL: http://ledger:3002
+      FRAUD_URL: http://fraud:3004
     depends_on:
       transfers-db:
         condition: service_healthy
@@ -121,6 +122,20 @@ services:
       - ./services/fraud/db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d fraud"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  fraud:
+    build: ./services/fraud
+    environment:
+      DATABASE_URL: postgres://postgres:dev@fraud-db:5432/fraud
+      FRAUD_LARGE_MINOR: "1000"
+    depends_on:
+      fraud-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3004/health || exit 1"]
       interval: 3s
       timeout: 3s
       retries: 20

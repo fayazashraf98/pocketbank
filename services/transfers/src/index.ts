@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { completeTransfer, startRelay } from './outbox.js';
 
 const pool = new pg.Pool({
   connectionString:
@@ -152,7 +153,7 @@ app.post('/transfers', async (req, reply) => {
     });
     if (!p.ok) throw new Error(`ledger post returned ${p.status}`);
 
-    await setStatus(key, 'completed');
+    await completeTransfer(pool, key, fromAccountId, toAccountId, amount);
     return reply.code(201).send({
       id: key, fromAccountId, toAccountId, amountMinor: amount, status: 'completed', reason: null,
     });
@@ -165,5 +166,7 @@ app.post('/transfers', async (req, reply) => {
     });
   }
 });
+
+startRelay(pool, app.log, process.env.FRAUD_URL ?? 'http://localhost:3004', TIMEOUT_MS);
 
 await app.listen({ port: 3003, host: '0.0.0.0' });
