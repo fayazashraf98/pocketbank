@@ -59,6 +59,12 @@ function route(prefix: string, upstream: string, rewritePrefix: string) {
 
 app.get('/health', async () => ({ status: 'ok' }));
 
+app.addHook('onRequest', async (req, reply) => {
+  if (req.url.startsWith('/api/ledger') && req.method !== 'GET' && req.method !== 'OPTIONS') {
+    return reply.code(405).send({ error: 'ledger is read-only from outside' });
+  }
+});
+
 route('/api/accounts', ACCOUNTS_URL, '/accounts');
 route('/api/transfers', TRANSFERS_URL, '/transfers');
 route('/api/ledger', LEDGER_URL, '/');

@@ -1,0 +1,153 @@
+openapi: 3.0.3
+info:
+  title: Transfers API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080/api
+paths:
+  /transfers:
+    post:
+      summary: Send money from one account to another
+      description: >
+        Safe to retry. Send the same Idempotency-Key to retry a request; the transfer
+        takes effect at most once. A 502 or 504 means the transfer is pending and
+        should be retried with the same key. Money is in integer cents.
+      operationId: createTransfer
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new lowercase UUID for each user submit. Reuse it only to retry.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromAccountId, toAccountId, amountMinor]
+              properties:
+                fromAccountId:
+                  type: string
+                  format: uuid
+                toAccountId:
+                  type: string
+                  format: uuid
+                amountMinor:
+                  type: integer
+                  minimum: 1
+      responses:
+        '201':
+          description: Completed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '200':
+          description: Repeated request, the earlier result is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: Rejected (insufficient funds or unknown account)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rejected'
+        '502':
+          $ref: '#/components/responses/Pending'
+        '504':
+          $ref: '#/components/responses/Pending'
+  /transfers/{id}:
+    get:
+      summary: Get a transfer by its idempotency key
+      operationId: getTransfer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '404':
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Transfer:
+      type: object
+      required: [id, fromAccountId, toAccountId, amountMinor, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromAccountId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+        status:
+          type: string
+          enum: [pending, completed, rejected]
+        reason:
+          type: string
+          nullable: true
+    Rejected:
+      type: object
+      required: [error, status]
+      properties:
+        error:
+          type: string
+        status:
+          type: string
+          enum: [rejected]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+  responses:
+    Error:
+      description: Error. The x-correlation-id header identifies the request in the logs.
+      headers:
+        x-correlation-id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Pending:
+      description: A dependency failed or timed out. The transfer is pending, retry with the same Idempotency-Key.
+      headers:
+        x-correlation-id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, status]
+            properties:
+              error:
+                type: string
+              status:
+                type: string
+                enum: [pending]

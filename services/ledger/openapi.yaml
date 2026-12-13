@@ -1,0 +1,145 @@
+openapi: 3.0.3
+info:
+  title: Ledger API
+  version: 0.1.0
+  description: Read-only through the gateway. POST /transactions is internal (used by the transfers service) and is blocked at the gateway.
+servers:
+  - url: http://localhost:8080/api/ledger
+paths:
+  /accounts/{id}/balance:
+    get:
+      summary: Balance of an account in cents, computed from ledger entries
+      operationId: getBalance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The balance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accountId, balanceMinor]
+                properties:
+                  accountId:
+                    type: string
+                    format: uuid
+                  balanceMinor:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/Error'
+  /accounts/{id}/entries:
+    get:
+      summary: The latest 100 ledger entries of an account, newest first
+      operationId: listEntries
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/Error'
+  /ledger/invariant:
+    get:
+      summary: Check that all ledger entries sum to zero
+      operationId: checkInvariant
+      responses:
+        '200':
+          description: Invariant result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalMinor, ok]
+                properties:
+                  totalMinor:
+                    type: integer
+                  ok:
+                    type: boolean
+  /transactions:
+    post:
+      summary: Post one balanced transaction (internal)
+      operationId: postTransaction
+      x-internal: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactionId, entries]
+              properties:
+                transactionId:
+                  type: string
+                  format: uuid
+                entries:
+                  type: array
+                  minItems: 2
+                  maxItems: 10
+                  description: Entries must sum to zero.
+                  items:
+                    type: object
+                    required: [accountId, amountMinor, kind]
+                    properties:
+                      accountId:
+                        type: string
+                        format: uuid
+                      amountMinor:
+                        type: integer
+                      kind:
+                        type: string
+      responses:
+        '201':
+          description: Posted
+        '200':
+          description: Already posted (duplicate request)
+        '400':
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Entry:
+      type: object
+      required: [id, transaction_id, amount_minor, kind, created_at]
+      properties:
+        id:
+          type: string
+        transaction_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: string
+          description: Integer cents as a string (it can exceed JavaScript safe integers).
+        kind:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
