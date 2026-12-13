@@ -40,7 +40,7 @@ function replyOptions() {
     },
     onError: (reply: any, { error }: { error: any }) => {
       reply.log.error(error);
-      reply.code(error?.statusCode ?? 502).send({
+      reply.code(error?.statusCode === 504 ? 504 : 502).send({
         error: 'upstream service unavailable, please retry',
       });
     },
