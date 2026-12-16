@@ -15,3 +15,6 @@ logs:
 
 smoke:
 	./scripts/smoke.sh
+
+test:
+	./scripts/full-test.sh
