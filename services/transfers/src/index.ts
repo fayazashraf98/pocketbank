@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { validateTransferRequest, isSameRequest } from './validate.js';
 import { completeTransfer, startRelay } from './outbox.js';
 
 const pool = new pg.Pool({
@@ -77,25 +78,9 @@ app.get('/transfers/:id', async (req, reply) => {
 });
 
 app.post('/transfers', async (req, reply) => {
-  const key = req.headers['idempotency-key'];
-  if (typeof key !== 'string' || !UUID.test(key)) {
-    return reply.code(400).send({ error: 'Idempotency-Key header (UUID) is required' });
-  }
-  const { fromAccountId, toAccountId, amountMinor } = (req.body ?? {}) as {
-    fromAccountId?: string;
-    toAccountId?: string;
-    amountMinor?: number;
-  };
-  if (!fromAccountId || !UUID.test(fromAccountId) || !toAccountId || !UUID.test(toAccountId)) {
-    return reply.code(400).send({ error: 'fromAccountId and toAccountId must be UUIDs' });
-  }
-  if (fromAccountId === toAccountId) {
-    return reply.code(400).send({ error: 'cannot transfer to the same account' });
-  }
-  if (!Number.isSafeInteger(amountMinor) || (amountMinor as number) <= 0) {
-    return reply.code(400).send({ error: 'amountMinor must be a positive integer (cents)' });
-  }
-  const amount = amountMinor as number;
+  const v = validateTransferRequest(req.headers['idempotency-key'], req.body);
+  if (!v.ok) return reply.code(400).send({ error: v.error });
+  const { key, fromAccountId, toAccountId, amount } = v.value;
 
   // reserve the idempotency key; if it already exists, we get no row back
   const inserted = await pool.query(
@@ -109,10 +94,7 @@ app.post('/transfers', async (req, reply) => {
   if (inserted.rowCount === 0) {
     const { rows } = await pool.query('SELECT * FROM transfers WHERE id = $1', [key]);
     const existing = rows[0] as Row;
-    const same =
-      existing.from_account_id === fromAccountId &&
-      existing.to_account_id === toAccountId &&
-      Number(existing.amount_minor) === amount;
+    const same = isSameRequest(existing, { fromAccountId, toAccountId, amount });
     if (!same) {
       return reply.code(409).send({ error: 'Idempotency-Key was already used with a different request' });
     }
