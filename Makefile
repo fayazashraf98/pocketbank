@@ -18,3 +18,9 @@ smoke:
 
 test:
 	./scripts/full-test.sh
+
+contract:
+	npx --yes @apidevtools/swagger-cli validate services/accounts/openapi.yaml
+	npx --yes @apidevtools/swagger-cli validate services/transfers/openapi.yaml
+	npx --yes @apidevtools/swagger-cli validate services/ledger/openapi.yaml
+	cd contract && npm install --silent && node check.mjs

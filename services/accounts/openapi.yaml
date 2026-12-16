@@ -55,12 +55,12 @@ components:
   schemas:
     Account:
       type: object
-      required: [id, owner_name, created_at]
+      required: [id, ownerName, created_at]
       properties:
         id:
           type: string
           format: uuid
-        owner_name:
+        ownerName:
           type: string
         created_at:
           type: string
