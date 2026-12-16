@@ -1,4 +1,4 @@
-.PHONY: up down reset logs smoke
+.PHONY: up down reset logs smoke test contract
 
 up:
 	docker compose up -d --build --wait
